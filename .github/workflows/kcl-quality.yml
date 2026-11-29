@@ -1,0 +1,55 @@
+name: Calidad de KM Cero Lima
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Instalar Chromium para Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Análisis estático
+        run: npm run lint:report
+
+      - name: Pruebas unitarias y cobertura
+        run: npm run test:coverage
+
+      - name: Compilar la web
+        run: npm run build
+
+      - name: Pruebas de navegador e integración
+        run: npm run test:e2e
+
+      - name: Prueba de reservas simultáneas
+        run: npm run test:load
+
+      - name: Conservar reportes
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: km-cero-reportes
+          path: reports/
+          if-no-files-found: warn
