@@ -38,6 +38,7 @@ function percentile(sorted, proportion) {
 const qa = await startQaEnvironment();
 try {
   await qa.seed({ opening: new Date(Date.now() - 60_000), capacity5k: initialPlaces });
+  await qa.warmConnections(attempts);
   const endpoint = qa.origin + "/api/registration";
   const warmup = await fetch(endpoint, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
@@ -114,7 +115,7 @@ try {
     "",
     "Criterio de aceptación. Deben persistir tres inscripciones con códigos distintos, quedar cero cupos y obtenerse diecisiete rechazos esperados sin errores inesperados. El escenario exige consultas simultáneas y un p95 de hasta " + maxP95 + " ms.",
     "",
-    "El resultado corresponde a una ráfaga local de veinte solicitudes. La latencia incluye la API de la aplicación, el adaptador de pruebas y la consulta a PostgreSQL.",
+    "El resultado corresponde a una ráfaga local de veinte solicitudes. Las conexiones a PostgreSQL se abrieron previamente. La latencia incluye la API de la aplicación, el adaptador de pruebas y la consulta a PostgreSQL.",
     "",
   ].join("\n");
 

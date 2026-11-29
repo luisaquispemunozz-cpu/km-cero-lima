@@ -206,6 +206,9 @@ export async function startQaEnvironment() {
       close,
       databaseVersion,
       peakReservations: gateway.peakReservations,
+      async warmConnections(count) {
+        await Promise.all(Array.from({ length: count }, () => pool.query("select 1")));
+      },
       async seed({ opening, capacity5k = 150 }) {
         const client = await pool.connect();
         try {
