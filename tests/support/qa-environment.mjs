@@ -123,6 +123,7 @@ export async function startQaEnvironment() {
   let gateway;
   let app;
   let databaseStarted = false;
+  const openConnections = new Set();
 
   async function close() {
     if (app && app.exitCode === null && app.signalCode === null) {
@@ -134,7 +135,11 @@ export async function startQaEnvironment() {
       gateway.server.closeAllConnections();
       await new Promise((resolve) => gateway.server.close(resolve));
     }
-    if (pool) await pool.end();
+    if (pool) {
+      await pool.end();
+      // Idle clients can still be disconnecting after pool.end() resolves.
+      await Promise.all(openConnections);
+    }
     if (databaseStarted) await postgres.stop();
     await rm(sandbox, { recursive: true, force: true, maxRetries: 3 });
   }
@@ -148,6 +153,11 @@ export async function startQaEnvironment() {
       database: "postgres",
       max: 24,
       idleTimeoutMillis: 15_000,
+    });
+    pool.on("connect", (client) => {
+      const disconnected = new Promise((resolve) => client.once("end", resolve));
+      openConnections.add(disconnected);
+      void disconnected.then(() => openConnections.delete(disconnected));
     });
     await pool.query("create role anon; create role authenticated; create role service_role bypassrls");
     await pool.query(await readFile(migrations, "utf8"));
